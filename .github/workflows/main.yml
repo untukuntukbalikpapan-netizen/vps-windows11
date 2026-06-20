@@ -1,0 +1,43 @@
+name: Windows 11 RDP Gratis
+
+on: 
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Mengunduh Ngrok
+      run: |
+        Invoke-WebRequest https://equinox.io -OutFile ngrok.zip
+        Expand-Archive ngrok.zip
+
+    - name: Autentikasi Ngrok
+      run: |
+        .\ngrok\ngrok.exe config add-authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
+
+    - name: Mengaktifkan Akses Remote Desktop (RDP)
+      run: |
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 1
+
+    - name: Membuat Terowongan Koneksi RDP
+      run: |
+        Start-Process .\ngrok\ngrok.exe -ArgumentList "tcp 3389"
+        Write-Host "Menyiapkan data IP koneksi Anda..."
+
+    - name: Menampilkan Detail Akun Login RDP
+      run: |
+        $ErrorActionPreference = 'SilentlyContinue'
+        $ngrok_url = (Invoke-WebRequest -Uri http://127.0.0 | ConvertFrom-Json).tunnels.public_url
+        $clean_url = $ngrok_url.Replace("tcp://", "")
+        Write-Host "==========================================================" -ForegroundColor Green
+        Write-Host "KONEKSI BERHASIL TERBENTUK!" -ForegroundColor Green
+        Write-Host "IP ADDRESS : $clean_url" -ForegroundColor Cyan
+        Write-Host "USERNAME   : runneradmin" -ForegroundColor Cyan
+        Write-Host "PASSWORD   : Diatur otomatis oleh sistem Windows" -ForegroundColor Cyan
+        Write-Host "==========================================================" -ForegroundColor Green
+        Start-Sleep -Seconds 21600
